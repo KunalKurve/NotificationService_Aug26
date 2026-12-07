@@ -1,40 +1,50 @@
 # Notification Service
 
-Notification handles welcome-email notifications for the ecommerce platform. It is one of five independently maintained Java/Spring Boot microservices.
+Notification consumes signup events and sends welcome emails for the ecommerce platform. It is a Java 17 and Spring Boot service in a five-repository microservice system.
 
 ## Platform services
 
 | Service | Responsibility | Repository |
 | --- | --- | --- |
-| Product Catalog | Product and category management, imports, and search | [ProductCatalogService_Aug26](https://github.com/KunalKurve/ProductCatalogService_Aug26) |
-| User Auth | User registration, authentication, and session/token handling | [UserAuthService_Aug26](https://github.com/KunalKurve/UserAuthService_Aug26) |
+| Product Catalog | Product/category management, imports, and search | [ProductCatalogService_Aug26](https://github.com/KunalKurve/ProductCatalogService_Aug26) |
+| User Auth | Registration, login, roles, and user/token operations | [UserAuthService_Aug26](https://github.com/KunalKurve/UserAuthService_Aug26) |
 | **Notification** (this repository) | Kafka-driven welcome email notifications | [NotificationService_Aug26](https://github.com/KunalKurve/NotificationService_Aug26) |
-| Payment | Payment initiation and payment-provider integrations | [PaymentService_Aug26](https://github.com/KunalKurve/PaymentService_Aug26) |
-| Service Discovery | Eureka registry for service registration and discovery | [ServiceDiscovery_Aug26](https://github.com/KunalKurve/ServiceDiscovery_Aug26) |
+| Payment | Payment initiation and provider integrations | [PaymentService_Aug26](https://github.com/KunalKurve/PaymentService_Aug26) |
+| Service Discovery | Eureka registry | [ServiceDiscovery_Aug26](https://github.com/KunalKurve/ServiceDiscovery_Aug26) |
 
-These are separate repositories; this repository does not provide a top-level launcher or deployment orchestrator.
+## Application overview
 
-## This service
+This application is an event consumer rather than a user-facing REST API. `KafkaConsumerWelcomeEmailClient` listens to Kafka topic `signup` as consumer group `emailService`, deserializes each message into an email DTO, and sends the email through JavaMail. The User Auth service produces the signup event. The expected message contains recipient, sender, subject, and body fields.
 
-The service consumes Kafka messages for welcome-email notifications and uses JavaMail to send email. The project targets Java 17 and uses Spring Boot. The User Auth service includes the corresponding Kafka producer in the platform's welcome-email flow.
+The current consumer configures Gmail SMTP with STARTTLS in code. The SMTP password is a placeholder, so mail delivery requires valid credentials to be supplied securely and the configuration to be externalized before deployment. `EmailUtil` currently catches and prints email-delivery exceptions.
 
-## Requirements and configuration
+## Processing flow
 
-- Java 17
-- Kafka broker
-- Mail delivery settings and credentials for the configured email provider
+1. A user signs up in [User Auth](https://github.com/KunalKurve/UserAuthService_Aug26).
+2. User Auth publishes a serialized email message to Kafka topic `signup`.
+3. This service consumes the message in the `emailService` group.
+4. The consumer builds an SMTP session and passes the email to the mail utility.
 
-Review [`src/main/resources/application.properties`](src/main/resources/application.properties) and the email utility for configuration details. Supply credentials securely; do not commit secrets.
+The service currently has no application REST endpoints; its main work is performed by the Kafka listener.
 
-## Run locally
+## Technology and requirements
 
-From the repository root:
+- Java 17 and Spring Boot
+- Spring Kafka and a reachable Kafka broker
+- JavaMail and an SMTP account configured for mail delivery
+
+The application name is in [`src/main/resources/application.properties`](src/main/resources/application.properties). Configure Kafka broker settings and mail credentials for your environment without committing secrets.
+
+## Run and test
+
+Start the Kafka broker and configure mail delivery, then run from the repository root:
 
 ```bash
 ./mvnw spring-boot:run
+./mvnw test
 ```
 
-On Windows, use `mvnw.cmd spring-boot:run`. Run tests with `./mvnw test`.
+On Windows, use `mvnw.cmd` in place of `./mvnw`.
 
 ## Related services
 
